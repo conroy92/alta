@@ -33,9 +33,9 @@ button:focus-visible{outline:3px solid var(--ink);outline-offset:2px}
 .day{background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:18px;display:grid;gap:16px}
 .day h2{margin:0;font:600 26px/1.1 "Barlow Condensed",Inter,sans-serif}
 .tag{display:inline-block;font:600 12px Inter,sans-serif;color:var(--bg);background:var(--ice);border-radius:6px;padding:2px 7px;margin-left:8px;vertical-align:4px}
-.temps{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.temps{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
 .k{color:var(--muted);font-size:13px}
-.big{font:600 clamp(44px,13vw,60px)/1 "Barlow Condensed",Inter,sans-serif;font-variant-numeric:tabular-nums;white-space:nowrap}
+.big{font:600 clamp(34px,10.5vw,60px)/1 "Barlow Condensed",Inter,sans-serif;font-variant-numeric:tabular-nums;white-space:nowrap}
 .wind{color:var(--muted);font-size:14px;margin:0}
 .snowh{display:flex;justify-content:space-between;align-items:baseline;border-top:1px solid var(--line);padding-top:12px}
 .snowh b{font-size:15px}
@@ -73,7 +73,7 @@ summary{cursor:pointer;color:var(--ink);min-height:44px;display:flex;align-items
   <main id="days" class="wrap"></main>
   <details>
     <summary>How these numbers work</summary>
-    <p>Everything comes live from the National Weather Service (api.weather.gov) each time you open or refresh this page. Snow amounts are NWS's gridded forecast amounts for this point, added up into each window: the night before (8pm–5am), early morning (5–8am), morning (8am–noon) and afternoon (noon–4:30pm). Temperatures are the hourly forecast at 8am and noon. All times are Mountain time. Shows the coming Saturday and Sunday; after 4:30pm Sunday it moves to the next weekend.</p>
+    <p>Everything comes live from the National Weather Service (api.weather.gov) each time you open or refresh this page. Snow amounts are NWS's gridded forecast amounts for this point, added up into each window: the night before (8pm–5am), early morning (5–8am), morning (8am–noon) and afternoon (noon–4:30pm). Temperatures are the hourly forecast at 8am and noon; 4:30pm is the average of the 4pm and 5pm hours. All times are Mountain time. Shows the coming Saturday and Sunday; after 4:30pm Sunday it moves to the next weekend.</p>
   </details>
 </div>
 <script>
@@ -174,7 +174,8 @@ function build(grid, periods, now) {
     const period = (periods || []).find((p) => p.isDaytime && local(new Date(p.startTime)).date === date);
     const night = (periods || []).find((p) => !p.isDaytime && local(new Date(p.startTime)).date === prev);
     return {date, wd, label: dayName(date, {weekday: 'long', month: 'short', day: 'numeric'}), next: i === 0,
-      t8: temp[k(date, 8)], t12: temp[k(date, 12)], win, total, hourly,
+      t8: temp[k(date, 8)], t12: temp[k(date, 12)],
+      t430: temp[k(date, 16)] != null && temp[k(date, 17)] != null ? (temp[k(date, 16)] + temp[k(date, 17)]) / 2 : temp[k(date, 16)], win, total, hourly,
       wind: winds.length ? [Math.min(...winds), Math.max(...winds)] : null,
       gust: gusts.length ? Math.max(...gusts) : null,
       dayText: period ? period.detailedForecast : '', nightText: night ? night.detailedForecast : ''};
@@ -195,7 +196,7 @@ function headline(d) {
     : `${d.wd}: no meaningful new snow expected`;
   const peak = Object.entries(d.win).sort((a, b) => b[1] - a[1])[0];
   const when = {overnight: 'mostly overnight', early: 'mostly early morning', morning: 'mostly during the morning', afternoon: 'mostly in the afternoon'}[peak[0]];
-  return s + (d.total >= 0.5 ? `, ${when}` : '') + `. ${deg(d.t8)}F at 8am, ${deg(d.t12)}F at noon.`;
+  return s + (d.total >= 0.5 ? `, ${when}` : '') + `. ${deg(d.t8)}F at 8am, ${deg(d.t12)}F at noon, ${deg(d.t430)}F at 4:30.`;
 }
 
 function render(data) {
@@ -211,6 +212,7 @@ function render(data) {
       <div class="temps">
         <div><div class="k">8am, opening</div><div class="big">${deg(d.t8)}F</div></div>
         <div><div class="k">Noon</div><div class="big">${deg(d.t12)}F</div></div>
+        <div><div class="k">4:30pm, close</div><div class="big">${deg(d.t430)}F</div></div>
       </div>
       ${d.wind ? `<p class="wind">Wind ${Math.round(d.wind[0]) === Math.round(d.wind[1]) ? Math.round(d.wind[0]) : Math.round(d.wind[0]) + '–' + Math.round(d.wind[1])} mph${d.gust ? `, gusts to ${Math.round(d.gust)}` : ''} during the ski day</p>` : ''}
       <div class="snowh"><b>New snow</b><span class="tot">${inch(d.total)}</span></div>
