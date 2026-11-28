@@ -51,6 +51,12 @@ button:focus-visible{outline:3px solid var(--ink);outline-offset:2px}
 .text{font-size:14px;color:var(--muted);margin:0}
 details{color:var(--muted);font-size:14px}
 summary{cursor:pointer;color:var(--ink);min-height:44px;display:flex;align-items:center}
+.avy{display:grid;grid-template-columns:auto minmax(0,1fr);gap:12px 14px;align-items:start;background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:14px 16px}
+.avy-badge{display:grid;place-items:center;width:56px;height:56px;border-radius:12px;font:600 30px/1 "Barlow Condensed",Inter,sans-serif;color:#111}
+.avy h2{margin:0;font:600 22px/1.1 "Barlow Condensed",Inter,sans-serif}
+.avy p{margin:2px 0 0;font-size:14px;color:var(--muted)}
+.avy a{color:var(--ice)}
+.avy-warn{grid-column:1/-1;background:#5a2330;border:1px solid #8a3a4a;border-radius:10px;padding:8px 10px;color:var(--ink);font-size:14px;margin:0}
 .err{background:#5a2330;border:1px solid #8a3a4a;border-radius:12px;padding:12px 14px;margin:0}
 .skel .big,.skel .amt,.skel .tot{color:transparent;background:#24486f;border-radius:6px}
 @media (prefers-reduced-motion:no-preference){.fill{transition:height .6s ease-out}}
@@ -65,10 +71,11 @@ summary{cursor:pointer;color:var(--ink);min-height:44px;display:flex;align-items
   </header>
   <div class="bar"><button id="refresh" type="button">Refresh</button><span class="meta" id="status"></span></div>
   <p class="err" id="err" hidden></p>
+  <section class="avy" id="avy" hidden></section>
   <main id="days" class="wrap"></main>
   <details>
     <summary>How these numbers work</summary>
-    <p>Everything comes live from the National Weather Service (api.weather.gov) each time you open or refresh this page. Snow amounts are NWS's gridded forecast amounts for this point, added up into each window: the night before (8pm–5am), early morning (5–8am), morning (8am–noon) and afternoon (noon–4:30pm). Temperatures are the hourly forecast at 8am and noon; 4:30pm is the average of the 4pm and 5pm hours. All times are Mountain time. Shows the coming Friday, Saturday and Sunday; each day drops off after 5pm, and after Sunday it moves to the next weekend.</p>
+    <p>Everything comes live from the National Weather Service (api.weather.gov) each time you open or refresh this page. Avalanche danger is the Utah Avalanche Center's rating for the Salt Lake zone backcountry, which includes Little Cottonwood Canyon; terrain inside the Alta ski area boundary is controlled by ski patrol. Snow amounts are NWS's gridded forecast amounts for this point, added up into each window: the night before (8pm–5am), early morning (5–8am), morning (8am–noon) and afternoon (noon–4:30pm). Temperatures are the hourly forecast at 8am and noon; 4:30pm is the average of the 4pm and 5pm hours. All times are Mountain time. Shows the coming Friday, Saturday and Sunday; each day drops off after 5pm, and after Sunday it moves to the next weekend.</p>
   </details>
 </div>
 <script>
@@ -192,6 +199,7 @@ function headline(d) {
 function render(data) {
   const {days, issued, fetched} = data;
   if (!days.length) return;
+  renderAvy(data.avy);
   $('lede').textContent = headline(days[0]);
   $('meta').textContent = `NWS forecast updated ${new Date(issued).toLocaleString('en-US', {timeZone: TZ, weekday: 'short', hour: 'numeric', minute: '2-digit'})} · checked ${new Date(fetched).toLocaleString('en-US', {timeZone: TZ, weekday: 'short', hour: 'numeric', minute: '2-digit'})}`;
   const max = Math.max(2, ...days.flatMap((d) => Object.values(d.win)));
@@ -216,14 +224,44 @@ function render(data) {
     </section>`).join('');
 }
 
+// Utah Avalanche Center, Salt Lake zone (covers Little Cottonwood / Alta backcountry), via avalanche.org's public feed.
+async function getAvy() {
+  try {
+    const r = await fetch('https://api.avalanche.org/v2/public/products/map-layer');
+    if (!r.ok) return null;
+    const j = await r.json();
+    const f = j.features.find((x) => x.properties.center_id === 'UAC' && x.properties.name === 'Salt Lake');
+    if (!f) return null;
+    const p = f.properties;
+    const w = p.warning && (p.warning.product || p.warning.name || p.warning.text) ? String(p.warning.product || p.warning.name || p.warning.text) : '';
+    return {level: +p.danger_level, danger: String(p.danger || ''), advice: String(p.travel_advice || ''), start: String(p.start_date || ''),
+      link: /^https:\/\//.test(p.link || '') ? p.link : 'https://utahavalanchecenter.org/forecast/salt-lake', offSeason: !!p.off_season, warning: w};
+  } catch (e) { return null; }
+}
+const AVY = {1: ['Low', '#5fbf4f'], 2: ['Moderate', '#ffe23d'], 3: ['Considerable', '#ff9a2e'], 4: ['High', '#ff3b30'], 5: ['Extreme', '#e5e5e5']};
+function renderAvy(a) {
+  const el = $('avy');
+  if (!a) { el.hidden = true; return; }
+  const [name, color] = AVY[a.level] || ['No rating', '#8aa0b8'];
+  let issued = '';
+  const t = new Date(/Z|[+-]\d\d:?\d\d$/.test(a.start) ? a.start : a.start + 'Z'); // feed times are UTC
+  if (!isNaN(t)) issued = ' · issued ' + t.toLocaleString('en-US', {timeZone: TZ, weekday: 'short', hour: 'numeric', minute: '2-digit'});
+  el.innerHTML = `<div class="avy-badge" style="background:${color}">${a.level > 0 ? a.level : '–'}</div>
+    <div><h2>Avalanche danger: ${esc(a.offSeason ? 'Off season' : name)}</h2>
+    <p>${esc(a.advice)}</p>
+    <p>Salt Lake zone backcountry, Utah Avalanche Center${esc(issued)} · <a href="${esc(a.link)}">Full forecast</a></p></div>
+    ${a.warning ? `<p class="avy-warn">${esc(a.warning)}</p>` : ''}`;
+  el.hidden = false;
+}
+
 async function load() {
   $('status').textContent = 'Checking NWS…';
   $('err').hidden = true;
   try {
     const pt = await getJSON(`https://api.weather.gov/points/${LAT},${LON}`);
-    const [grid, fc] = await Promise.all([getJSON(pt.properties.forecastGridData), getJSON(pt.properties.forecast).catch(() => null)]);
+    const [grid, fc, avy] = await Promise.all([getJSON(pt.properties.forecastGridData), getJSON(pt.properties.forecast).catch(() => null), getAvy()]);
     const now = new Date();
-    const data = {days: build(grid, fc && fc.properties.periods, now), issued: grid.properties.updateTime, fetched: now.toISOString()};
+    const data = {days: build(grid, fc && fc.properties.periods, now), issued: grid.properties.updateTime, fetched: now.toISOString(), avy};
     render(data);
     $('status').textContent = '';
     try { localStorage.setItem(CACHE, JSON.stringify(data)); } catch (e) {}
