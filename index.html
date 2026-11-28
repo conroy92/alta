@@ -1,0 +1,285 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Alta">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="theme-color" content="#0f2a44">
+<link rel="apple-touch-icon" href="icon.png">
+<link rel="icon" href="icon.png">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600&family=Inter:wght@400;600;700&display=swap" rel="stylesheet">
+<title>Alta Ski Days</title>
+<style>
+/* VOICE: a trail report at the ticket window: terse, cold, legible with gloves on.
+   IDEA: the snow-stake board, numbers big against deep alpine blue.
+   PICTURE: per day, four snow windows as stacked stakes plus an hourly temp/precip strip.
+   COLOUR and TYPE: deep blue #0f2a44 field, snow white, ice blue #8fd3ff accent, Barlow Condensed + Inter.
+   LAYOUT: one column, day cards, phone first. */
+:root{--bg:#0f2a44;--panel:#16365a;--line:#2a4d75;--ink:#f4f8fc;--muted:#a9c0d8;--ice:#8fd3ff;--warm:#ffb36b}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Inter,system-ui,-apple-system,sans-serif;
+ padding:calc(env(safe-area-inset-top) + 18px) max(16px,env(safe-area-inset-right)) calc(env(safe-area-inset-bottom) + 28px) max(16px,env(safe-area-inset-left))}
+.wrap{max-width:760px;margin:0 auto;display:grid;gap:18px}
+h1{font:600 clamp(34px,9vw,48px)/1.05 "Barlow Condensed",Inter,sans-serif;margin:0;letter-spacing:.2px}
+.lede{font-size:18px;margin:6px 0 0;line-height:1.4}
+.meta{color:var(--muted);font-size:13px;margin:6px 0 0}
+.bar{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+button{font:inherit;font-size:15px;color:var(--bg);background:var(--ice);border:0;border-radius:10px;min-height:44px;padding:0 16px;font-weight:600}
+button:focus-visible{outline:3px solid var(--ink);outline-offset:2px}
+.day{background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:18px;display:grid;gap:16px}
+.day h2{margin:0;font:600 26px/1.1 "Barlow Condensed",Inter,sans-serif}
+.tag{display:inline-block;font:600 12px Inter,sans-serif;color:var(--bg);background:var(--ice);border-radius:6px;padding:2px 7px;margin-left:8px;vertical-align:4px}
+.temps{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.k{color:var(--muted);font-size:13px}
+.big{font:600 clamp(44px,13vw,60px)/1 "Barlow Condensed",Inter,sans-serif;font-variant-numeric:tabular-nums;white-space:nowrap}
+.wind{color:var(--muted);font-size:14px;margin:0}
+.snowh{display:flex;justify-content:space-between;align-items:baseline;border-top:1px solid var(--line);padding-top:12px}
+.snowh b{font-size:15px}
+.tot{font:600 30px/1 "Barlow Condensed",Inter,sans-serif;color:var(--ice);white-space:nowrap}
+.stakes{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;align-items:start}
+.stake{display:grid;gap:6px;text-align:center}
+.col{height:92px;background:#0c2238;border-radius:8px;position:relative;overflow:hidden}
+.fill{position:absolute;left:0;right:0;bottom:0;background:linear-gradient(#ffffff,#cfe9ff);border-radius:8px 8px 0 0}
+.amt{font:600 22px/1 "Barlow Condensed",Inter,sans-serif;white-space:nowrap}
+.lab{font-size:12px;line-height:1.25;color:var(--muted)}
+.lab b{display:block;color:var(--ink);font-size:13px;font-weight:600}
+.fig{position:relative;height:170px}
+.fig svg{position:absolute;inset:0;width:100%;height:100%}
+.fig text{fill:var(--muted);font:12px Inter,sans-serif}
+.fig .tl{fill:var(--ink);font-weight:700}
+.key{color:var(--muted);font-size:12px;margin:0}
+.sw{display:inline-block;width:10px;height:10px;border-radius:2px;margin-right:4px;vertical-align:-1px}
+.text{font-size:14px;color:var(--muted);margin:0}
+details{color:var(--muted);font-size:14px}
+summary{cursor:pointer;color:var(--ink);min-height:44px;display:flex;align-items:center}
+.err{background:#5a2330;border:1px solid #8a3a4a;border-radius:12px;padding:12px 14px;margin:0}
+.skel .big,.skel .amt,.skel .tot{color:transparent;background:#24486f;border-radius:6px}
+@media (prefers-reduced-motion:no-preference){.fill{transition:height .6s ease-out}}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <h1>Alta ski days</h1>
+    <p class="lede" id="lede">Loading the latest forecast…</p>
+    <p class="meta" id="meta">National Weather Service forecast for Alta, 40.59°N 111.64°W</p>
+  </header>
+  <div class="bar"><button id="refresh" type="button">Refresh</button><span class="meta" id="status"></span></div>
+  <p class="err" id="err" hidden></p>
+  <main id="days" class="wrap"></main>
+  <details>
+    <summary>How these numbers work</summary>
+    <p>Everything comes live from the National Weather Service (api.weather.gov) each time you open or refresh this page. Snow amounts are NWS's gridded forecast amounts for this point, added up into each window: the night before (8pm–5am), early morning (5–8am), morning (8am–noon) and afternoon (noon–4:30pm). Temperatures are the hourly forecast at 8am and noon. All times are Mountain time. Shows the coming Saturday and Sunday; after 4:30pm Sunday it moves to the next weekend.</p>
+  </details>
+</div>
+<script>
+{
+const LAT = 40.5884, LON = -111.6386, TZ = 'America/Denver';
+const CACHE = 'alta-forecast-v1';
+const $ = (id) => document.getElementById(id);
+const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+
+const partsFmt = new Intl.DateTimeFormat('en-US', {timeZone: TZ, year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', hourCycle: 'h23', weekday: 'short'});
+function local(d) {
+  const p = Object.fromEntries(partsFmt.formatToParts(d).map((x) => [x.type, x.value]));
+  return {date: `${p.year}-${p.month}-${p.day}`, hour: +p.hour % 24, wd: p.weekday};
+}
+const keyOf = (d) => { const l = local(d); return l.date + ' ' + String(l.hour).padStart(2, '0'); };
+function addDays(dateStr, n) {
+  const d = new Date(dateStr + 'T12:00:00Z'); d.setUTCDate(d.getUTCDate() + n);
+  return d.toISOString().slice(0, 10);
+}
+const dayName = (dateStr, opts) => new Date(dateStr + 'T12:00:00Z').toLocaleDateString('en-US', {timeZone: 'UTC', ...opts});
+
+function durHours(iso) {
+  const m = /^P(?:(\d+)D)?(?:T(?:(\d+)H)?(?:(\d+)M)?)?$/.exec(iso) || [];
+  return (+m[1] || 0) * 24 + (+m[2] || 0) + (+m[3] || 0) / 60;
+}
+// Expand a gridpoint series into {localKey: value}. split=true divides amounts evenly over the interval's hours.
+function expand(series, conv, split) {
+  const out = {};
+  if (!series || !series.values) return out;
+  for (const v of series.values) {
+    if (v.value === null || v.value === undefined) continue;
+    const [start, dur] = v.validTime.split('/');
+    const hrs = Math.max(1, Math.round(durHours(dur)));
+    const t0 = new Date(start).getTime();
+    const val = conv(v.value);
+    for (let i = 0; i < hrs; i++) out[keyOf(new Date(t0 + i * 3600e3))] = split ? val / hrs : val;
+  }
+  return out;
+}
+const uomConv = (uom, kind) => {
+  uom = uom || '';
+  if (kind === 'temp') return /degC/.test(uom) ? (c) => c * 9 / 5 + 32 : (x) => x;
+  if (kind === 'len') return /mm/.test(uom) ? (mm) => mm / 25.4 : /cm/.test(uom) ? (cm) => cm / 2.54 : /(^|:)m$/.test(uom) ? (m) => m * 39.37 : (x) => x;
+  if (kind === 'speed') return /km_h/.test(uom) ? (k) => k * 0.621371 : /m_s/.test(uom) ? (m) => m * 2.23694 : (x) => x;
+  return (x) => x;
+};
+
+async function getJSON(url) {
+  for (let i = 0; i < 3; i++) {
+    try {
+      const r = await fetch(url, {headers: {Accept: 'application/geo+json'}});
+      if (r.ok) return await r.json();
+      if (r.status < 500) throw new Error('HTTP ' + r.status);
+    } catch (e) { if (i === 2) throw e; }
+    await new Promise((res) => setTimeout(res, 800 * (i + 1)));
+  }
+  throw new Error('NWS did not respond');
+}
+
+function skiDays(now) {
+  const l = local(now);
+  const dow = new Date(l.date + 'T12:00:00Z').getUTCDay(); // 0 Sun .. 6 Sat
+  let sat;
+  if (dow === 6) sat = l.date;
+  else if (dow === 0) sat = (l.hour < 17) ? addDays(l.date, -1) : addDays(l.date, 6);
+  else sat = addDays(l.date, 6 - dow);
+  const sun = addDays(sat, 1);
+  const days = [];
+  const pastSat = l.date > sat || (l.date === sat && l.hour >= 17);
+  if (!pastSat) days.push(sat);
+  days.push(sun);
+  return days;
+}
+
+function build(grid, periods, now) {
+  const P = grid.properties;
+  const temp = expand(P.temperature, uomConv(P.temperature && P.temperature.uom, 'temp'));
+  const snow = expand(P.snowfallAmount, uomConv(P.snowfallAmount && P.snowfallAmount.uom, 'len'), true);
+  const pop = expand(P.probabilityOfPrecipitation, (x) => x);
+  const wind = expand(P.windSpeed, uomConv(P.windSpeed && P.windSpeed.uom, 'speed'));
+  const gust = expand(P.windGust, uomConv(P.windGust && P.windGust.uom, 'speed'));
+  const k = (date, h) => date + ' ' + String(h).padStart(2, '0');
+  const sumSnow = (list) => list.reduce((a, [d, h, f]) => a + (snow[k(d, h)] || 0) * (f ?? 1), 0);
+  const hours = (d, a, b) => { const r = []; for (let h = a; h < b; h++) r.push([d, h]); return r; };
+  return skiDays(now).map((date, i) => {
+    const prev = addDays(date, -1);
+    const win = {
+      overnight: sumSnow([...hours(prev, 20, 24), ...hours(date, 0, 5)]),
+      early: sumSnow(hours(date, 5, 8)),
+      morning: sumSnow(hours(date, 8, 12)),
+      afternoon: sumSnow([...hours(date, 12, 16), [date, 16, 0.5]])
+    };
+    const total = win.overnight + win.early + win.morning + win.afternoon;
+    const hourly = hours(date, 6, 17).map(([d, h]) => ({h, temp: temp[k(d, h)], pop: pop[k(d, h)] ?? 0, snow: snow[k(d, h)] || 0}));
+    const winds = hours(date, 8, 16).map(([d, h]) => wind[k(d, h)]).filter((x) => x != null);
+    const gusts = hours(date, 8, 16).map(([d, h]) => gust[k(d, h)]).filter((x) => x != null);
+    const wd = dayName(date, {weekday: 'long'});
+    const period = (periods || []).find((p) => p.isDaytime && local(new Date(p.startTime)).date === date);
+    const night = (periods || []).find((p) => !p.isDaytime && local(new Date(p.startTime)).date === prev);
+    return {date, wd, label: dayName(date, {weekday: 'long', month: 'short', day: 'numeric'}), next: i === 0,
+      t8: temp[k(date, 8)], t12: temp[k(date, 12)], win, total, hourly,
+      wind: winds.length ? [Math.min(...winds), Math.max(...winds)] : null,
+      gust: gusts.length ? Math.max(...gusts) : null,
+      dayText: period ? period.detailedForecast : '', nightText: night ? night.detailedForecast : ''};
+  });
+}
+
+const inch = (v) => {
+  if (v == null) return '—';
+  if (v < 0.05) return '0″';
+  if (v < 0.25) return 'Trace';
+  return (v < 10 ? (Math.round(v * 4) / 4) : Math.round(v)).toString().replace(/\.25$/, '¼').replace(/\.5$/, '½').replace(/\.75$/, '¾').replace(/^0(?=[¼½¾])/, '') + '″';
+};
+const deg = (v) => (v == null ? '—' : Math.round(v) + '°');
+
+function headline(d) {
+  const s = d.total >= 0.25
+    ? `${d.wd}: ${inch(d.total)} of new snow from 8pm the night before to 4:30pm`
+    : `${d.wd}: no meaningful new snow expected`;
+  const peak = Object.entries(d.win).sort((a, b) => b[1] - a[1])[0];
+  const when = {overnight: 'mostly overnight', early: 'mostly early morning', morning: 'mostly during the morning', afternoon: 'mostly in the afternoon'}[peak[0]];
+  return s + (d.total >= 0.5 ? `, ${when}` : '') + `. ${deg(d.t8)}F at 8am, ${deg(d.t12)}F at noon.`;
+}
+
+function render(data) {
+  const {days, issued, fetched} = data;
+  if (!days.length) return;
+  $('lede').textContent = headline(days[0]);
+  $('meta').textContent = `NWS forecast updated ${new Date(issued).toLocaleString('en-US', {timeZone: TZ, weekday: 'short', hour: 'numeric', minute: '2-digit'})} · checked ${new Date(fetched).toLocaleString('en-US', {timeZone: TZ, weekday: 'short', hour: 'numeric', minute: '2-digit'})}`;
+  const max = Math.max(2, ...days.flatMap((d) => Object.values(d.win)));
+  const W = [['overnight', 'Night before', '8pm–5am'], ['early', 'Early', '5–8am'], ['morning', 'Morning', '8am–noon'], ['afternoon', 'Afternoon', 'Noon–4:30']];
+  $('days').innerHTML = days.map((d, i) => `
+    <section class="day" id="day-${i}">
+      <h2>${esc(d.label)}${d.next ? '<span class="tag">Next up</span>' : ''}</h2>
+      <div class="temps">
+        <div><div class="k">8am, opening</div><div class="big">${deg(d.t8)}F</div></div>
+        <div><div class="k">Noon</div><div class="big">${deg(d.t12)}F</div></div>
+      </div>
+      ${d.wind ? `<p class="wind">Wind ${Math.round(d.wind[0]) === Math.round(d.wind[1]) ? Math.round(d.wind[0]) : Math.round(d.wind[0]) + '–' + Math.round(d.wind[1])} mph${d.gust ? `, gusts to ${Math.round(d.gust)}` : ''} during the ski day</p>` : ''}
+      <div class="snowh"><b>New snow</b><span class="tot">${inch(d.total)}</span></div>
+      <div class="stakes">${W.map(([key, name, span]) => `
+        <div class="stake"><div class="amt">${inch(d.win[key])}</div>
+          <div class="col"><div class="fill" style="height:${Math.min(100, d.win[key] / max * 100)}%"></div></div>
+          <div class="lab"><b>${name}</b>${span}</div></div>`).join('')}
+      </div>
+      <div class="fig" data-day="${i}"></div>
+      <p class="key"><span class="sw" style="background:var(--warm)"></span>Temperature °F · <span class="sw" style="background:#5f8fbf"></span>Chance of precipitation</p>
+      ${d.nightText ? `<p class="text"><b>Night before:</b> ${esc(d.nightText)}</p>` : ''}
+      ${d.dayText ? `<p class="text"><b>${esc(d.wd)}:</b> ${esc(d.dayText)}</p>` : ''}
+    </section>`).join('');
+  drawCharts(days);
+}
+
+let lastDays = null;
+function drawCharts(days) {
+  lastDays = days;
+  for (const el of document.querySelectorAll('.fig')) {
+    const rows = days[+el.dataset.day].hourly.filter((r) => r.temp != null);
+    if (!rows.length) { el.innerHTML = ''; continue; }
+    const W = el.clientWidth || 340, H = el.clientHeight || 170, m = {t: 22, r: 6, b: 22, l: 6};
+    const n = rows.length, step = (W - m.l - m.r) / n, bw = step * 0.62;
+    const cx = (i) => m.l + step * i + step / 2;
+    const yp = (p) => H - m.b - (H - m.t - m.b) * p / 100;
+    const tmin = Math.min(...rows.map((r) => r.temp)) - 4, tmax = Math.max(...rows.map((r) => r.temp)) + 4;
+    const yt = (t) => H - m.b - (H - m.t - m.b - 10) * (t - tmin) / (tmax - tmin);
+    const lab = (h) => (h % 12 || 12) + (h < 12 ? 'a' : 'p');
+    const narrow = W < 420;
+    let s = `<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="Hourly temperature and chance of precipitation, 6am to 4pm">`;
+    s += `<line x1="${m.l}" x2="${W - m.r}" y1="${yp(0)}" y2="${yp(0)}" stroke="#2a4d75"/>`;
+    rows.forEach((r, i) => { s += `<rect x="${cx(i) - bw / 2}" width="${bw}" y="${yp(r.pop)}" height="${yp(0) - yp(r.pop)}" rx="2" fill="#5f8fbf" opacity=".55"><title>${lab(r.h)}: ${Math.round(r.temp)}°F, ${Math.round(r.pop)}% precip</title></rect>`; });
+    s += `<polyline fill="none" stroke="var(--warm)" stroke-width="2.5" points="${rows.map((r, i) => cx(i) + ',' + yt(r.temp)).join(' ')}"/>`;
+    rows.forEach((r, i) => {
+      const key = r.h === 8 || r.h === 12;
+      s += `<circle cx="${cx(i)}" cy="${yt(r.temp)}" r="${key ? 4.5 : 2.5}" fill="var(--warm)"/>`;
+      if (key) s += `<text class="tl" x="${cx(i)}" y="${yt(r.temp) - 9}" text-anchor="middle">${Math.round(r.temp)}°</text>`;
+      if (!narrow || i % 2 === 0) s += `<text x="${cx(i)}" y="${H - 6}" text-anchor="middle">${lab(r.h)}</text>`;
+    });
+    el.innerHTML = s + '</svg>';
+  }
+}
+let rt; new ResizeObserver(() => { clearTimeout(rt); rt = setTimeout(() => lastDays && drawCharts(lastDays), 120); }).observe(document.body);
+
+async function load() {
+  $('status').textContent = 'Checking NWS…';
+  $('err').hidden = true;
+  try {
+    const pt = await getJSON(`https://api.weather.gov/points/${LAT},${LON}`);
+    const [grid, fc] = await Promise.all([getJSON(pt.properties.forecastGridData), getJSON(pt.properties.forecast).catch(() => null)]);
+    const now = new Date();
+    const data = {days: build(grid, fc && fc.properties.periods, now), issued: grid.properties.updateTime, fetched: now.toISOString()};
+    render(data);
+    $('status').textContent = '';
+    try { localStorage.setItem(CACHE, JSON.stringify(data)); } catch (e) {}
+  } catch (e) {
+    let cached = null;
+    try { cached = JSON.parse(localStorage.getItem(CACHE) || 'null'); } catch (x) {}
+    if (cached) { render(cached); $('err').textContent = 'Couldn’t reach the Weather Service, so this is the last forecast saved on this phone. Tap Refresh to try again.'; }
+    else { $('lede').textContent = 'Forecast unavailable right now.'; $('err').textContent = 'Couldn’t reach the Weather Service (' + e.message + '). Tap Refresh to try again.'; }
+    $('err').hidden = false;
+    $('status').textContent = '';
+  }
+}
+$('refresh').addEventListener('click', load);
+document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') load(); });
+load();
+}
+</script>
+</body>
+</html>
