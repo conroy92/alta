@@ -12,7 +12,7 @@
 <link rel="icon" href="icon.png">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600&family=Inter:wght@400;600;700&display=swap" rel="stylesheet">
-<title>Alta Ski Days</title>
+<title>Alta Forecast</title>
 <style>
 /* VOICE: a trail report at the ticket window: terse, cold, legible with gloves on.
    IDEA: the snow-stake board, numbers big against deep alpine blue.
@@ -59,7 +59,7 @@ summary{cursor:pointer;color:var(--ink);min-height:44px;display:flex;align-items
 <body>
 <div class="wrap">
   <header>
-    <h1>Alta ski days</h1>
+    <h1>Alta Forecast</h1>
     <p class="lede" id="lede">Loading the latest forecast…</p>
     <p class="meta" id="meta">National Weather Service forecast for Alta, 40.59°N 111.64°W</p>
   </header>
@@ -68,7 +68,7 @@ summary{cursor:pointer;color:var(--ink);min-height:44px;display:flex;align-items
   <main id="days" class="wrap"></main>
   <details>
     <summary>How these numbers work</summary>
-    <p>Everything comes live from the National Weather Service (api.weather.gov) each time you open or refresh this page. Snow amounts are NWS's gridded forecast amounts for this point, added up into each window: the night before (8pm–5am), early morning (5–8am), morning (8am–noon) and afternoon (noon–4:30pm). Temperatures are the hourly forecast at 8am and noon; 4:30pm is the average of the 4pm and 5pm hours. All times are Mountain time. Shows the coming Saturday and Sunday; after 4:30pm Sunday it moves to the next weekend.</p>
+    <p>Everything comes live from the National Weather Service (api.weather.gov) each time you open or refresh this page. Snow amounts are NWS's gridded forecast amounts for this point, added up into each window: the night before (8pm–5am), early morning (5–8am), morning (8am–noon) and afternoon (noon–4:30pm). Temperatures are the hourly forecast at 8am and noon; 4:30pm is the average of the 4pm and 5pm hours. All times are Mountain time. Shows the coming Friday, Saturday and Sunday; each day drops off after 5pm, and after Sunday it moves to the next weekend.</p>
   </details>
 </div>
 <script>
@@ -131,16 +131,11 @@ async function getJSON(url) {
 function skiDays(now) {
   const l = local(now);
   const dow = new Date(l.date + 'T12:00:00Z').getUTCDay(); // 0 Sun .. 6 Sat
-  let sat;
-  if (dow === 6) sat = l.date;
-  else if (dow === 0) sat = (l.hour < 17) ? addDays(l.date, -1) : addDays(l.date, 6);
-  else sat = addDays(l.date, 6 - dow);
-  const sun = addDays(sat, 1);
-  const days = [];
-  const pastSat = l.date > sat || (l.date === sat && l.hour >= 17);
-  if (!pastSat) days.push(sat);
-  days.push(sun);
-  return days;
+  let fri;
+  if (dow >= 1 && dow <= 5) fri = addDays(l.date, 5 - dow);
+  else if (dow === 6) fri = addDays(l.date, -1);
+  else fri = l.hour < 17 ? addDays(l.date, -2) : addDays(l.date, 5);
+  return [fri, addDays(fri, 1), addDays(fri, 2)].filter((d) => d > l.date || (d === l.date && l.hour < 17));
 }
 
 function build(grid, periods, now) {
