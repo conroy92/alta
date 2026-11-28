@@ -8,6 +8,7 @@
 <meta name="apple-mobile-web-app-title" content="Alta">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="theme-color" content="#0f2a44">
+<meta http-equiv="Cache-Control" content="no-cache">
 <link rel="apple-touch-icon" href="icon.png">
 <link rel="icon" href="icon.png">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -274,8 +275,20 @@ async function load() {
     $('status').textContent = '';
   }
 }
-$('refresh').addEventListener('click', load);
-document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') load(); });
+// Self-update: Home Screen apps keep an old copy of the page, so compare against version.txt and reload when it changes.
+const APP_VERSION = '202611272038';
+async function checkVersion() {
+  try {
+    const r = await fetch('version.txt?t=' + Date.now(), {cache: 'no-store'});
+    if (!r.ok) return;
+    const v = (await r.text()).trim();
+    if (v && v !== APP_VERSION) location.replace(location.pathname + '?v=' + v);
+  } catch (e) {}
+}
+$('refresh').addEventListener('click', () => { checkVersion(); load(); });
+document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') { checkVersion(); load(); } });
+window.addEventListener('pageshow', (e) => { if (e.persisted) { checkVersion(); load(); } });
+checkVersion();
 load();
 }
 </script>
