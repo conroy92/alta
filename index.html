@@ -16,7 +16,7 @@
 <style>
 /* VOICE: a trail report at the ticket window: terse, cold, legible with gloves on.
    IDEA: the snow-stake board, numbers big against deep alpine blue.
-   PICTURE: per day, four snow windows as stacked stakes plus an hourly temp/precip strip.
+   PICTURE: per day, four snow windows as stacked stakes.
    COLOUR and TYPE: deep blue #0f2a44 field, snow white, ice blue #8fd3ff accent, Barlow Condensed + Inter.
    LAYOUT: one column, day cards, phone first. */
 :root{--bg:#0f2a44;--panel:#16365a;--line:#2a4d75;--ink:#f4f8fc;--muted:#a9c0d8;--ice:#8fd3ff;--warm:#ffb36b}
@@ -47,12 +47,7 @@ button:focus-visible{outline:3px solid var(--ink);outline-offset:2px}
 .amt{font:600 22px/1 "Barlow Condensed",Inter,sans-serif;white-space:nowrap}
 .lab{font-size:12px;line-height:1.25;color:var(--muted)}
 .lab b{display:block;color:var(--ink);font-size:13px;font-weight:600}
-.fig{position:relative;height:170px}
-.fig svg{position:absolute;inset:0;width:100%;height:100%}
-.fig text{fill:var(--muted);font:12px Inter,sans-serif}
-.fig .tl{fill:var(--ink);font-weight:700}
-.key{color:var(--muted);font-size:12px;margin:0}
-.sw{display:inline-block;width:10px;height:10px;border-radius:2px;margin-right:4px;vertical-align:-1px}
+
 .text{font-size:14px;color:var(--muted);margin:0}
 details{color:var(--muted);font-size:14px}
 summary{cursor:pointer;color:var(--ink);min-height:44px;display:flex;align-items:center}
@@ -221,42 +216,10 @@ function render(data) {
           <div class="col"><div class="fill" style="height:${Math.min(100, d.win[key] / max * 100)}%"></div></div>
           <div class="lab"><b>${name}</b>${span}</div></div>`).join('')}
       </div>
-      <div class="fig" data-day="${i}"></div>
-      <p class="key"><span class="sw" style="background:var(--warm)"></span>Temperature °F · <span class="sw" style="background:#5f8fbf"></span>Chance of precipitation</p>
       ${d.nightText ? `<p class="text"><b>Night before:</b> ${esc(d.nightText)}</p>` : ''}
       ${d.dayText ? `<p class="text"><b>${esc(d.wd)}:</b> ${esc(d.dayText)}</p>` : ''}
     </section>`).join('');
-  drawCharts(days);
 }
-
-let lastDays = null;
-function drawCharts(days) {
-  lastDays = days;
-  for (const el of document.querySelectorAll('.fig')) {
-    const rows = days[+el.dataset.day].hourly.filter((r) => r.temp != null);
-    if (!rows.length) { el.innerHTML = ''; continue; }
-    const W = el.clientWidth || 340, H = el.clientHeight || 170, m = {t: 22, r: 6, b: 22, l: 6};
-    const n = rows.length, step = (W - m.l - m.r) / n, bw = step * 0.62;
-    const cx = (i) => m.l + step * i + step / 2;
-    const yp = (p) => H - m.b - (H - m.t - m.b) * p / 100;
-    const tmin = Math.min(...rows.map((r) => r.temp)) - 4, tmax = Math.max(...rows.map((r) => r.temp)) + 4;
-    const yt = (t) => H - m.b - (H - m.t - m.b - 10) * (t - tmin) / (tmax - tmin);
-    const lab = (h) => (h % 12 || 12) + (h < 12 ? 'a' : 'p');
-    const narrow = W < 420;
-    let s = `<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="Hourly temperature and chance of precipitation, 6am to 4pm">`;
-    s += `<line x1="${m.l}" x2="${W - m.r}" y1="${yp(0)}" y2="${yp(0)}" stroke="#2a4d75"/>`;
-    rows.forEach((r, i) => { s += `<rect x="${cx(i) - bw / 2}" width="${bw}" y="${yp(r.pop)}" height="${yp(0) - yp(r.pop)}" rx="2" fill="#5f8fbf" opacity=".55"><title>${lab(r.h)}: ${Math.round(r.temp)}°F, ${Math.round(r.pop)}% precip</title></rect>`; });
-    s += `<polyline fill="none" stroke="var(--warm)" stroke-width="2.5" points="${rows.map((r, i) => cx(i) + ',' + yt(r.temp)).join(' ')}"/>`;
-    rows.forEach((r, i) => {
-      const key = r.h === 8 || r.h === 12;
-      s += `<circle cx="${cx(i)}" cy="${yt(r.temp)}" r="${key ? 4.5 : 2.5}" fill="var(--warm)"/>`;
-      if (key) s += `<text class="tl" x="${cx(i)}" y="${yt(r.temp) - 9}" text-anchor="middle">${Math.round(r.temp)}°</text>`;
-      if (!narrow || i % 2 === 0) s += `<text x="${cx(i)}" y="${H - 6}" text-anchor="middle">${lab(r.h)}</text>`;
-    });
-    el.innerHTML = s + '</svg>';
-  }
-}
-let rt; new ResizeObserver(() => { clearTimeout(rt); rt = setTimeout(() => lastDays && drawCharts(lastDays), 120); }).observe(document.body);
 
 async function load() {
   $('status').textContent = 'Checking NWS…';
